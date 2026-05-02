@@ -69,6 +69,15 @@
             <q-item-label>Roles</q-item-label>
           </q-item-section>
         </q-item>
+
+        <q-item clickable to="/system">
+          <q-item-section avatar>
+            <q-icon name="settings" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>System</q-item-label>
+          </q-item-section>
+        </q-item>
       </q-list>
     </q-drawer>
 
@@ -82,6 +91,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../boot/axios'
+import { ENDPOINTS } from '../api/endpoints'
 
 const leftDrawerOpen = ref(false)
 const router = useRouter()
@@ -92,7 +102,7 @@ function toggleLeftDrawer () {
 
 async function logout() {
   try {
-    await api.post('/api/auth/v1/logout')
+    await api.post(ENDPOINTS.AUTH.LOGOUT)
     router.push('/login')
   } catch (error) {
     console.error('Logout failed', error)

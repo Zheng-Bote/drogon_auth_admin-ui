@@ -36,6 +36,25 @@
             </q-tab-panel>
 
             <q-tab-panel name="security">
+              <!-- Security Summary Section -->
+              <div class="bg-grey-2 q-pa-md q-mb-lg rounded-borders row items-center justify-around">
+                <div class="text-center">
+                  <div class="text-caption text-grey-7">2FA Status</div>
+                  <q-chip 
+                    :color="profile.two_factor_enabled ? 'positive' : 'negative'" 
+                    text-color="white" 
+                    :icon="profile.two_factor_enabled ? 'verified_user' : 'warning'"
+                  >
+                    {{ profile.two_factor_enabled ? 'Active' : 'Inactive' }}
+                  </q-chip>
+                </div>
+                <q-separator vertical inset />
+                <div class="text-center">
+                  <div class="text-caption text-grey-7">Last Password Change</div>
+                  <div class="text-subtitle2">{{ formatDate(profile.last_password_change) || 'Never' }}</div>
+                </div>
+              </div>
+
               <div class="text-h6">Change Password</div>
               <q-form @submit="changePassword" class="q-gutter-md q-mt-md">
                 <q-input v-model="passwordForm.old_password" type="password" label="Current Password" />
@@ -46,10 +65,28 @@
               <q-separator class="q-my-lg" />
 
               <div class="text-h6">Two-Factor Authentication (TOTP)</div>
-              <div v-if="!totpSetupData" class="q-mt-md">
+              
+              <div v-if="profile.two_factor_enabled && !totpSetupData" class="q-mt-md">
+                <q-banner class="bg-green-1 text-green-9 rounded-borders">
+                  <template v-slot:avatar>
+                    <q-icon name="check_circle" color="positive" />
+                  </template>
+                  Two-factor authentication is currently active on your account.
+                </q-banner>
+                <q-btn label="Reset 2FA" color="warning" class="q-mt-md" @click="setupTotp" outline />
+              </div>
+
+              <div v-if="!profile.two_factor_enabled && !totpSetupData" class="q-mt-md">
+                <q-banner class="bg-red-1 text-red-9 rounded-borders q-mb-md">
+                  <template v-slot:avatar>
+                    <q-icon name="warning" color="negative" />
+                  </template>
+                  Your account is less secure without 2FA. We recommend activating it now.
+                </q-banner>
                 <q-btn label="Enable 2FA" color="secondary" @click="setupTotp" />
               </div>
-              <div v-else class="q-mt-md text-center">
+
+              <div v-if="totpSetupData" class="q-mt-md text-center">
                 <p>Scan this QR code with your authenticator app (e.g., Google Authenticator, Authy):</p>
                 
                 <div class="bg-white q-pa-md inline-block shadow-2 rounded-borders q-mb-md" style="display: inline-block">
@@ -62,7 +99,10 @@
                 <div class="row justify-center q-mt-md">
                    <q-input v-model="totpCode" label="6-digit verification code" mask="######" outlined dense style="width: 250px" />
                 </div>
-                <q-btn label="Verify & Activate 2FA" color="primary" class="q-mt-md" @click="verifyTotp" />
+                <div class="row justify-center q-gutter-sm q-mt-md">
+                  <q-btn label="Verify & Activate 2FA" color="primary" @click="verifyTotp" />
+                  <q-btn label="Cancel" flat color="grey" @click="totpSetupData = null" />
+                </div>
               </div>
             </q-tab-panel>
 
@@ -113,8 +153,9 @@
 
 <script setup>
 import { ref, onMounted, reactive } from 'vue'
-import { useQuasar } from 'quasar'
+import { useQuasar, date } from 'quasar'
 import { api } from '../boot/axios'
+import { ENDPOINTS } from '../api/endpoints'
 import QrcodeVue from 'qrcode.vue'
 
 const $q = useQuasar()
@@ -125,7 +166,9 @@ const profile = reactive({
   last_name: '',
   preferred_language: 'en',
   timezone: '',
-  communications: []
+  communications: [],
+  two_factor_enabled: false,
+  last_password_change: ''
 })
 
 const passwordForm = reactive({
@@ -143,7 +186,7 @@ const newComm = reactive({
 
 async function fetchProfile() {
   try {
-    const response = await api.get('/api/auth/v1/profile')
+    const response = await api.get(ENDPOINTS.AUTH.PROFILE)
     Object.assign(profile, response.data)
   } catch (error) {
     console.error('Failed to fetch profile', error)
@@ -157,7 +200,7 @@ async function saveProfile() {
   }
 
   try {
-    await api.put('/api/auth/v1/profile', profile)
+    await api.put(ENDPOINTS.AUTH.PROFILE, profile)
     $q.notify({ color: 'positive', message: 'Profile updated successfully' })
   } catch (error) {
     $q.notify({ color: 'negative', message: 'Failed to update profile' })
@@ -166,10 +209,11 @@ async function saveProfile() {
 
 async function changePassword() {
   try {
-    await api.post('/api/auth/v1/password/change', passwordForm)
+    await api.post(ENDPOINTS.AUTH.PASSWORD_CHANGE, passwordForm)
     $q.notify({ color: 'positive', message: 'Password changed successfully' })
     passwordForm.old_password = ''
     passwordForm.new_password = ''
+    fetchProfile() // Refresh last password change time
   } catch (error) {
     $q.notify({ color: 'negative', message: 'Failed to change password' })
   }
@@ -177,7 +221,7 @@ async function changePassword() {
 
 async function setupTotp() {
   try {
-    const response = await api.post('/api/auth/v1/totp/setup')
+    const response = await api.post(ENDPOINTS.AUTH.TOTP_SETUP)
     totpSetupData.value = response.data
   } catch (error) {
     $q.notify({ color: 'negative', message: 'Failed to initialize TOTP setup' })
@@ -186,13 +230,19 @@ async function setupTotp() {
 
 async function verifyTotp() {
   try {
-    await api.post('/api/auth/v1/totp/verify', { code: totpCode.value })
+    await api.post(ENDPOINTS.AUTH.TOTP_VERIFY, { code: totpCode.value })
     $q.notify({ color: 'positive', message: '2FA activated successfully' })
     totpSetupData.value = null
     totpCode.value = ''
+    fetchProfile() // Refresh 2FA status
   } catch (error) {
     $q.notify({ color: 'negative', message: 'Invalid code' })
   }
+}
+
+function formatDate(val) {
+  if (!val) return '';
+  return date.formatDate(val, 'YYYY-MM-DD HH:mm:ss');
 }
 
 function addComm() {

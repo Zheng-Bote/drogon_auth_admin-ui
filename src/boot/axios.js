@@ -10,16 +10,24 @@ const api = axios.create({
   withCredentials: true 
 })
 
-export default boot(({ app }) => {
+export default boot(({ app, router }) => {
+  // Response interceptor to handle 401 errors globally
+  api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      if (error.response && error.response.status === 401) {
+        // Redirect to login page if unauthorized and not already there
+        if (router.currentRoute.value.path !== '/login') {
+          router.push('/login')
+        }
+      }
+      return Promise.reject(error)
+    }
+  )
+
   // for use inside Vue files (Options API) through this.$axios and this.$api
-
   app.config.globalProperties.$axios = axios
-  // ^ ^ ^ this will allow you to use this.$axios (for Vue Options API form)
-  //       so you won't necessarily have to import axios in each vue file
-
   app.config.globalProperties.$api = api
-  // ^ ^ ^ this will allow you to use this.$api (for Vue Options API form)
-  //       so you can easily perform requests against your app's API
 })
 
 export { api }

@@ -1,6 +1,16 @@
 {
-  "name": "drogon-auth-admin",
-  "version": "0.1.0",
+  "name": "drogon-auth_admin-ui",
+  "version": "0.2.0",
+  "author": {
+    "name": "ZHENG Robert"
+  },
+  "license": "Apache-2.0",
+  "description": "Admin UI for Drogon Authentication Service",
+  "homepage": "https://github.com/zheng-bote/drogon_auth_admin-ui",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zheng-bote/drogon_auth_admin-ui"
+  },
   "private": true,
   "scripts": {
     "dev": "quasar dev",

@@ -11,6 +11,7 @@ const routes = [
       { path: 'users', component: () => import('pages/UsersPage.vue'), meta: { requiresAuth: true } },
       { path: 'roles', component: () => import('pages/RolesPage.vue'), meta: { requiresAuth: true } },
       { path: 'profile', component: () => import('pages/ProfilePage.vue'), meta: { requiresAuth: true } },
+      { path: 'system', component: () => import('pages/SystemPage.vue'), meta: { requiresAuth: true } },
     ]
   },
   {

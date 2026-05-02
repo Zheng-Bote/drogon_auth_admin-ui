@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from '../boot/axios'
+import { ENDPOINTS } from '../api/endpoints'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -14,7 +15,7 @@ export const useAuthStore = defineStore('auth', {
     async login(credentials) {
       this.loading = true
       try {
-        const response = await api.post('/api/auth/v1/login', credentials)
+        const response = await api.post(ENDPOINTS.AUTH.LOGIN, credentials)
         
         if (response.data.status === 'mfa_required') {
           this.mfaRequired = true
@@ -36,7 +37,7 @@ export const useAuthStore = defineStore('auth', {
     async verifyMfa(code) {
       this.loading = true
       try {
-        await api.post('/api/auth/v1/login/totp', {
+        await api.post(ENDPOINTS.AUTH.LOGIN_TOTP, {
           user_id: this.pendingUserId,
           code: code
         })
@@ -53,7 +54,7 @@ export const useAuthStore = defineStore('auth', {
 
     async fetchUser() {
       try {
-        const response = await api.get('/api/auth/v1/me')
+        const response = await api.get(ENDPOINTS.AUTH.ME)
         this.user = response.data
         this.isAuthenticated = true
       } catch (error) {
@@ -64,7 +65,7 @@ export const useAuthStore = defineStore('auth', {
 
     async logout() {
       try {
-        await api.post('/api/auth/v1/logout')
+        await api.post(ENDPOINTS.AUTH.LOGOUT)
       } finally {
         this.user = null
         this.isAuthenticated = false
